@@ -464,6 +464,8 @@ def assemble(src, mobile, *, profile=False):
         BASE / ('native/usage-reasons-mobile.patch' if mobile else 'native/usage-reasons-mac.patch'), cwd=BASE)
     # A chat opens from the normal history when Hermes can't run the performance plugin for its bot.
     run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/history-fallback.patch', cwd=BASE)
+    # A chat asks whether its own bot still works, not the default one, before it calls a quiet turn over.
+    run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/quiet-turns.patch', cwd=BASE)
     if mobile:
         # OpenClaw's Sessions page: the Main chat's card, sections that say their newest chat, and what's next.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-openclaw-sessions.patch', cwd=BASE)
