@@ -473,6 +473,8 @@ def assemble(src, mobile, *, profile=False):
         # OpenClaw's Sessions page: the Main chat's card, sections that say their newest chat, and what's next.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-openclaw-sessions.patch', cwd=BASE)
         shutil.copy2(BASE / 'native/PhoneClawSessions.swift', src / 'App/Sessions/PhoneClawSessions.swift')
+        # A reply that couldn't finish alerts a phone that isn't connected too, when the push add-on offers it.
+        run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-failed-replies.patch', cwd=BASE)
         # Sends matched by the id the server stored, blocked pages kept blocked offline, and the app's own source rules.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-test-health.patch', cwd=BASE)
         # Hermes' suggested next message is off until the person turns it on. Past messages are never suggested, and the
