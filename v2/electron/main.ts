@@ -71,7 +71,7 @@ import { CardCapabilities } from './cardCapabilities'
 import {dialogLanguage,say} from './dialogText'
 import {chatCommands,dockCommands,goCommands,menuState,restoreWindow} from './desktopMenu'
 import type {DesktopMenu} from '../src/shared/desktop'
-import { betaUpdates, windowsChannel } from './betaUpdates'
+import { betaUpdates, macChannel, windowsChannel } from './betaUpdates'
 import { writeUpdaterFailure, type UpdaterFailure } from './updaterFailures'
 import { MediaWindows } from './mediaWindows'
 import { bindInlinePage } from './inlinePage'
@@ -4603,15 +4603,16 @@ function setup() {
     for (const window of windows.values()) window.emit({ kind: 'appUpdate', phase })
   }
   if (HQ_MAC_BETA) {
-    if (privatePreview && process.arch === 'arm64') {
-      updates = betaUpdates(autoUpdater, dialog, app.getVersion(), updateItem, updatePhase, undefined, recordFailure)
+    if (mac && privatePreview && (process.arch === 'arm64' || process.arch === 'x64')) {
+      updates = betaUpdates(autoUpdater, macChannel(autoUpdater), dialog, app.getVersion(), updateItem, updatePhase,
+        undefined, recordFailure)
     }
   }
   if (windowsUpdater) {
     windowsUpdater.tidy()
-    updates = betaUpdates(windowsUpdater as unknown as Electron.AutoUpdater, dialog, app.getVersion(), updateItem, updatePhase,
-      (url, init) => net.fetch(url as string, init), recordFailure,
-      windowsChannel(process.arch, (manifest) => void windowsUpdater.download(manifest)))
+    const channel = windowsChannel(process.arch, (manifest) => void windowsUpdater.download(manifest))
+    updates = betaUpdates(windowsUpdater as unknown as Electron.AutoUpdater, channel, dialog, app.getVersion(),
+      updateItem, updatePhase, (url, init) => net.fetch(url as string, init), recordFailure)
   }
   if (storeVersion) updates = storeUpdates(url => shell.openExternal(url), error => diagnostics.error('store updates', error))
   let priorMenu=''

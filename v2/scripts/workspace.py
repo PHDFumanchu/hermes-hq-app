@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from localization import write_strings
+from mac_arch import APPLE_ARCH, catalyst_settings, mac_arch
 
 BASE = Path(__file__).resolve().parent.parent
 BUILD = BASE / 'release/workspace'
@@ -478,6 +479,16 @@ def assemble(src, mobile, *, profile=False):
         # Keep a single active turn on the push-backed Live Activity card in grouped mode until a second activity joins.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-live-single-turn-push.patch', cwd=BASE)
     shutil.copy2(BASE / 'native/Localization.swift', src / 'App/Kit/HQCopy.swift')
+    if not mobile:
+        # The pinned iOS app declares an arm64-only capability. Catalyst also
+        # copies this key into its Mac plist, even for an Intel executable.
+        info = src / 'App/Info.plist'
+        # This is a preprocessor template until Xcode builds it.
+        data = info.read_text()
+        requirement = '<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>'
+        if data.count(requirement) != 1:
+            raise ValueError('Review the pinned app’s required device capabilities.')
+        info.write_text(data.replace(requirement, ''))
     write_strings(src)
     run('env', 'HQ_APP_STORE=NO', 'HQ_ORIGINAL=' + ('YES' if mobile else 'NO'),
         'xcodegen', 'generate', '-q', cwd=src)
@@ -533,6 +544,7 @@ def simulator(src, project, destination=None, *, debug=False, profile=False):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--arch', choices=APPLE_ARCH)
     parser.add_argument('--local-v2', action='store_true', help='Use a separate Mac app identity for local v2 checks')
     parser.add_argument('--ios-simulator', action='store_true')
     preview = parser.add_mutually_exclusive_group()
@@ -564,10 +576,11 @@ def main():
             if template.count('"hqbot-workspace"') != 1:
                 raise RuntimeError('Check the Workspace route before packaging this build.')
             route.write_text(template.replace('"hqbot-workspace"', f'"{scheme}"'))
-        dd = BUILD / ('derived-local-v2' if args.local_v2 else 'derived')
+        arch = mac_arch(args.arch)
+        dd = BUILD / (('derived-local-v2' if args.local_v2 else 'derived') + '-' + arch)
         # No provisioned identifiers, user credentials or distribution signing.
         run('nice', '-n', '10', 'xcodebuild', '-project', project, '-scheme', 'HermesHQNative',
-            '-destination', 'platform=macOS,variant=Mac Catalyst', '-configuration', 'Release',
+            *catalyst_settings(arch), '-configuration', 'Release',
             '-derivedDataPath', dd, '-onlyUsePackageVersionsFromResolvedFile',
             '-jobs', '6', '-quiet', 'CODE_SIGNING_ALLOWED=NO', 'COMPILER_INDEX_STORE_ENABLE=NO',
             'SWIFT_COMPILATION_MODE=incremental', 'SWIFT_OPTIMIZATION_LEVEL=-Onone',
@@ -589,7 +602,8 @@ def main():
             run('codesign', '-s', '-', '--force', '--timestamp=none', framework)
         run('codesign', '-s', '-', '--force', '--timestamp=none', '--entitlements', local, bundle)
         run('codesign', '--verify', '--deep', '--strict', bundle)
-        dest = BUILD / bundle.name
+        dest = BUILD / ('x64' if arch == 'x64' else '') / bundle.name
+        dest.parent.mkdir(exist_ok=True)
         if dest.exists():
             shutil.rmtree(dest)
         bundle.rename(dest)
