@@ -53,7 +53,7 @@ if [[ $# == 0 ]]; then
     Hermes110ComposerTests Hermes110ComputerUseTests Hermes110ConnectorsTests Hermes110CopyBotsTests \
     Hermes110DictationLimitTests Hermes110GatewayListsTests Hermes110GeminiLiveTests Hermes110GeneratedVideoTests \
     Hermes110GoalTests Hermes110JobsTests Hermes110LiveVoiceAccessTests Hermes110MaintenanceTests \
-    Hermes110ModelSettingsTests Hermes110ModelsTests Hermes110NoticesTests Hermes110OriginTests Hermes110OutcomeTests \
+    Hermes110ModelSettingsTests Hermes110ModelsTests Hermes110NoticesTests Hermes110OriginTests Hermes110OutcomeTests DeviceAccessRepeatTests \
     Hermes110PluginsTests Hermes110ProjectAgentsTests Hermes110ProviderSignInTests Hermes110SSHTests \
     Hermes110SavedJobTests Hermes110SendsTests Hermes110SettingsTests Hermes110SkillsTests Hermes110SpokenApprovalTests \
     Hermes110SlashAttachmentsTests Hermes110SlashTests Hermes110SpeechProvidersTests Hermes110TerminalMachinesTests \

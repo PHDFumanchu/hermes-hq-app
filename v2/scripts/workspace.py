@@ -462,6 +462,8 @@ def assemble(src, mobile, *, profile=False):
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)),
             BASE / 'native/openclaw-limits-direction.patch', BASE / 'native/task-changes-event.patch', cwd=BASE)
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-hermes-110.patch', cwd=BASE)
+    # A Device Access request that changes something is carried out once, also when its answer got lost.
+    run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/device-access-once.patch', cwd=BASE)
     # A usage meter without a number says why, in the gateway add-on's words.
     run('git', 'apply', '--directory=' + str(src.relative_to(BASE)),
         BASE / ('native/usage-reasons-mobile.patch' if mobile else 'native/usage-reasons-mac.patch'), cwd=BASE)
