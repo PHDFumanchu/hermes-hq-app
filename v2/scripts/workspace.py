@@ -478,6 +478,8 @@ def assemble(src, mobile, *, profile=False):
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-prompt-suggestions.patch', cwd=BASE)
         # Tiles that draw themselves wear the theme chosen in the app, on the board, in widgets and while they run.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-tile-theme.patch', cwd=BASE)
+        # Hermes' own notice over the silent answer to a voice conversation is not drawn as the bot's reply.
+        run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-voice-record-silence.patch', cwd=BASE)
         # Keep a single active turn on the push-backed Live Activity card in grouped mode until a second activity joins.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-live-single-turn-push.patch', cwd=BASE)
     shutil.copy2(BASE / 'native/Localization.swift', src / 'App/Kit/HQCopy.swift')

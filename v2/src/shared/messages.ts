@@ -583,6 +583,29 @@ export function queueCancellation(chat: Thread, event: Extract<DesktopEvent, { k
     return id
 }
 
+// A voice record asks its Bot for silence. Hermes can put its own notice, in the person's language, where the
+// Bot wrote only a silence marker. With no answer streamed and no tool used, those words are not the Bot's.
+export function noticeForSilence(chat: Thread, event: Extract<DesktopEvent, { kind: 'chat' }>) {
+  const { type, payload: p, run } = event
+  if (
+    type !== 'message.complete' ||
+    p.error ||
+    p.unsaved ||
+    ['error', 'interrupted'].includes(string(p.status))
+  )
+    return false
+  const asked = chat.rows.findLastIndex((m) => m.role === 'user' && m.delivery !== 'queued')
+  const prompt = chat.rows[asked]
+  if (!prompt?.voiceTitle) return false
+  // A record read back from the saved chat can have only its row to say which turn it began.
+  const own = prompt.run ? prompt.run === run : prompt.id === 'row:' + record(p.persisted_turn).user_row_id
+  return (
+    own &&
+    !!responseText(displayText(p)).trim() &&
+    !chat.rows.slice(asked + 1).some((m) => m.role === 'assistant' || m.role === 'tool')
+  )
+}
+
 export function canCancelQueuedMessage(
   chat: Thread | undefined,
   admissionId: string | undefined,
@@ -1140,7 +1163,7 @@ export function eventIn(
     case 'message.complete':
     case 'error': {
       const raw = displayText(p, p.text == null ? next.segmentBuffer?.source : '')
-      const visible = visibleRow({ ...p, role: 'assistant' }, raw)
+      const visible = noticeForSilence(chat, event) ? undefined : visibleRow({ ...p, role: 'assistant' }, raw)
       const body = visible?.text ?? ''
       // OpenClaw text cannot grant access to a path on this Mac or in Hermes.
       const parts =
