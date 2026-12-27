@@ -449,6 +449,8 @@ def assemble(src, mobile, *, profile=False):
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-inbox-theme.patch', cwd=BASE)
         # A late read clears only the banners it covers.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-read-clears.patch', cwd=BASE)
+        # The alerts of a chat Hermes says is gone leave too, so no later wake asks for it again.
+        run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-deleted-chat-alerts.patch', cwd=BASE)
     run('git', 'apply', '--directory=' + str(src.relative_to(BASE)),
         BASE / 'native/chinese-approvals.patch',
         BASE / 'native/token-usage-name.patch',

@@ -55,7 +55,7 @@ if [[ $# == 0 ]]; then
     Hermes110GoalTests Hermes110JobsTests Hermes110LiveVoiceAccessTests Hermes110MaintenanceTests \
     Hermes110ModelSettingsTests Hermes110ModelsTests Hermes110NoticesTests Hermes110OriginTests Hermes110OutcomeTests \
     Hermes110PluginsTests Hermes110ProjectAgentsTests Hermes110ProviderSignInTests Hermes110SSHTests \
-    Hermes110SavedJobTests Hermes110SendsTests Hermes110SettingsTests Hermes110SkillsTests Hermes110SpokenApprovalTests \
+    Hermes110SavedJobTests Hermes110SendsTests Hermes110SettingsTests Hermes110SkillsTests Hermes110SpokenApprovalTests DeletedChatAlertsTests \
     Hermes110SlashAttachmentsTests Hermes110SlashTests Hermes110SpeechProvidersTests Hermes110TerminalMachinesTests \
     Hermes110UnheardResultTests HistoryFallbackTests QuietTurnTests ReturnReadTests \
     'SessionTopPageTests/aFailedProbeUsesTheEarlyTopPageAPartialOneReadsInFull()' \
