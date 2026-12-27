@@ -59,7 +59,7 @@ if [[ $# == 0 ]]; then
     Hermes110SlashAttachmentsTests Hermes110SlashTests Hermes110SpeechProvidersTests Hermes110TerminalMachinesTests \
     Hermes110UnheardResultTests HistoryFallbackTests QuietTurnTests ReturnReadTests \
     'SessionTopPageTests/aFailedProbeUsesTheEarlyTopPageAPartialOneReadsInFull()' \
-    QuestionCacheTests QuestionsScreenTests OpenClawThemeSyncTests \
+    QuestionCacheTests QuestionsScreenTests OpenClawThemeSyncTests DraftAlertNameTests \
     'M9SettingsTests/kanbanTabIsFoundOnTheTabsPage()' 'UsageLimitsTests/expiredWindowsAreOmitted()'
 fi
 selection=()

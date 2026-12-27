@@ -438,6 +438,8 @@ def assemble(src, mobile, *, profile=False):
     shutil.copy2(BASE / 'assets/HermesHQScreenSetup.zip', src / 'App/Resources/Screen/HermesHQScreenSetup.zip')
     # Copied chat text pastes as plain text, not percent-encoded.
     run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/copy-plain-text.patch', cwd=BASE)
+    # A draft's alert names the contact when this device knows the number or address.
+    run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/draft-alert-names.patch', cwd=BASE)
     if mobile:
         # A new line inside a list carries the list on.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/composer-lists.patch', cwd=BASE)
