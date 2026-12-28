@@ -47,6 +47,16 @@ export type TaskInfo = {
   result?: string | null
   blockKind?: string
   startedAt?: number | null
+  createdAt?: number
+  completedAt?: number
+  /** Failed runs in a row. */
+  failures?: number
+  /** Hermes put the card back because its model had no credits left or reached a limit. */
+  limited?: boolean
+  /** When the Bot working on it last showed a sign of life. */
+  heartbeatAt?: number
+  /** The pull request this card must deliver. */
+  pull?: import('./factory').CardPull
 }
 export type TaskDetail = TaskInfo & {
   problems?: import('./kanbanCare').CardProblem[]
@@ -64,11 +74,7 @@ export type TaskDetail = TaskInfo & {
   events: { id: number; kind: string; at: number; detail: string }[]
   files: { id: number; name: string; size: number; at: number }[]
   log: string
-  createdAt?: number
   createdBy?: string
-  completedAt?: number
-  /** Failed runs in a row. */
-  failures?: number
   model?: string
   effort?: string
   /** The folder it works in, on the gateway's computer. */
