@@ -496,6 +496,8 @@ def assemble(src, mobile, *, profile=False):
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-space-push-to-talk.patch', cwd=BASE)
         # Up to three usage rings on the iPhone and iPad badge, so a daily limit stays beside the week and month.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-usage-three-rings.patch', cwd=BASE)
+        # Back in the app with a chat on screen, its newest rows show as soon as they are read, before the gateway answers.
+        run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-return-read.patch', cwd=BASE)
     shutil.copy2(BASE / 'native/Localization.swift', src / 'App/Kit/HQCopy.swift')
     if not mobile:
         # The pinned iOS app declares an arm64-only capability. Catalyst also
