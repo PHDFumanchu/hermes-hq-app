@@ -49,12 +49,13 @@ final class SheetBackdrop: UIVisualEffectView {
         effect = nil
         contentView.backgroundColor = reduceTransparency
             ? UIColor.systemGray5.withAlphaComponent(0.94)
-            : highContrast ? UIColor.black.withAlphaComponent(0.28) : nil
+            : highContrast ? UIColor.black.withAlphaComponent(0.28) : nil // scale-ok: The Increase Contrast dim behind sheets.
         guard !reduceTransparency else { return }
         // With animations off, UIKit would apply the whole blur at once.
         let animations = UIView.areAnimationsEnabled
         UIView.setAnimationsEnabled(true)
         defer { UIView.setAnimationsEnabled(animations) }
+        // motion-ok: Held at one fraction and never run, so nothing moves.
         let held = UIViewPropertyAnimator(duration: 1, curve: .linear) { [weak self] in
             self?.effect = UIBlurEffect(style: .regular)
         }
