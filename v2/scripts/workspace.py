@@ -490,6 +490,8 @@ def assemble(src, mobile, *, profile=False):
         shutil.copy2(BASE / 'native/KanbanFactory.swift', src / 'HermesKit/Pages/KanbanFactory.swift')
         # New cards can name a project, a time limit and a Bot to review them.
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-kanban-build-cards.patch', cwd=BASE)
+        # A bot's chat list leaves task chats to their tasks. Search and Unread still find them.
+        run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-drawer-task-chats.patch', cwd=BASE)
     shutil.copy2(BASE / 'native/Localization.swift', src / 'App/Kit/HQCopy.swift')
     if not mobile:
         # The pinned iOS app declares an arm64-only capability. Catalyst also
