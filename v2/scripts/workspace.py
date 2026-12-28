@@ -494,6 +494,8 @@ def assemble(src, mobile, *, profile=False):
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-drawer-task-chats.patch', cwd=BASE)
         # Hold bare Spacebar on a hardware keyboard in an open chat for push-to-talk (follows Mic Button mode).
         run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-space-push-to-talk.patch', cwd=BASE)
+        # Up to three usage rings on the iPhone and iPad badge, so a daily limit stays beside the week and month.
+        run('git', 'apply', '--directory=' + str(src.relative_to(BASE)), BASE / 'native/phone-usage-three-rings.patch', cwd=BASE)
     shutil.copy2(BASE / 'native/Localization.swift', src / 'App/Kit/HQCopy.swift')
     if not mobile:
         # The pinned iOS app declares an arm64-only capability. Catalyst also
