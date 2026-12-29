@@ -1,13 +1,15 @@
 # iPhone and iPad
 
 HQ 2 for iPhone and iPad is the original app at a pinned commit plus the files in this folder.
-[`scripts/workspace.py`](../scripts/workspace.py) copies that source and applies them in order. Read
+[`scripts/workspace.py`](../scripts/workspace.py) copies that source and applies them in order, then `changes/` by date. Read
 [the HQ 2 rules](../AGENTS.md) first.
 
+- **Give a new change its own folder in [`changes/`](changes/README.md).** Don't add to the list in `workspace.py`. That way
+  two people never edit the same lines.
 - **Change the patch or the Swift file here,** never the assembled copy in `release/`. It is rebuilt each time.
 - **New code goes in its own Swift file.** Keep the patch to the few lines that call it. Small patches survive.
-- **Order matters.** A later patch may change the same lines as yours. Add yours after the ones it builds on, then
-  assemble the whole app. A patch that applies alone can still break the next one.
+- **Order matters.** A later patch may change the same lines as yours. After editing an older patch, assemble the whole
+  app. A patch that applies alone can still break the next one.
 - **Test fixes too.** If you touch a file that `phone-test-health.patch` also changes, regenerate that patch.
 - **Both devices, both services.** Check iPhone and iPad, Hermes and OpenClaw, light and dark, the smallest width and
   large text.
