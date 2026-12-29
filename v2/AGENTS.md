@@ -2,6 +2,8 @@
 
 This repository contains HQ Bot’s Electron app and native iPhone and iPad integration. Before changing any screen, control, copy or interaction, read the [design guide](DESIGN.md#before-opening-a-pr) and inspect the closest existing example on each platform.
 
+Then read the short file for the part you change: [desktop](electron/AGENTS.md), [iPhone and iPad](native/AGENTS.md) or [Android](android/AGENTS.md).
+
 - Follow the [navigation limits](DESIGN.md#navigation-limits). A visible pin takes one action. Work takes two via More. Settings pages take two on desktop, three at ≤800 px and three on iPhone and iPad via More → Settings. Keep details in their parent and count every further selection. Test ordinary entry, supported pins, direct search and return.
 - Use the [PR template](.github/pull_request_template.md) and [review rules](CONTRIBUTING.md). Report routes and counts on all three platforms, the reused pattern, evidence from fictional fixtures and actual results. Check the draft with `npm run check:pr -- /path/to/pr.md`.
 - Place the change in its owning surface. Preserve the conversation, pins, direct search and current profile. Keep local app preferences separate from shared Hermes settings.
