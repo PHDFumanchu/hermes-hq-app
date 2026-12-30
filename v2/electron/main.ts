@@ -3103,7 +3103,7 @@ function desktop(id: string) {
       const writable = !readOnly && !deviceReadOnly
       if (q.action === 'close') { gatewaySessions.clear(); return }
       if (q.action === 'list')
-        return gatewaySessions.list(gatewayTabs.request(id,{}).gateways.map(g=>g.id),q.pages,writable)
+        return gatewaySessions.list(gatewayTabs.request(id,{}).gateways.map(g=>g.id),q.pages,writable,q.botChats===true)
       const {target,edit} = gatewaySessions.take(q,writable)
       if (!edit) { ops.gatewayUse(target); return }
       const owner = windows.get(target.id)

@@ -4,6 +4,8 @@ import { errorWords } from '../shared/errorWords'
 import type {SessionOffer,SessionCommand} from '../shared/gatewaySessions'
 import {LinkedFace} from './LinkedBots'
 import {Menu,useResource,type MenuPoint} from './ui'
+import {BotChatsButton,BotChatsSection,useBotChatsMode} from './BotChatsInSessions'
+import {botChatRow,splitBotChats} from '../shared/botChats'
 import { isTaskRow } from '../shared/taskChatIndex'
 import { PageActionField } from './PageActionField'
 import { MarkAllFeedback } from './MarkAllFeedback'
@@ -178,6 +180,7 @@ function MergedSessions({visible,selected,picker}:{visible:boolean; selected:str
   const q = useHQ(s=>searchScope && s.directoryQuery?.gateway===searchScope ? s.directoryQuery.text : '')
   const write = (text:string)=>set({directoryQuery:{gateway:searchScope,text}})
   const timezone = useHQ(s=>s.prefs.timezone)
+  const botChats = useBotChatsMode()
   const [bot,filter] = useState('*')
   const [pages,more] = useState(1)
   const [menu,show] = useState<{item:SessionOffer;at:MenuPoint}>()
@@ -186,8 +189,8 @@ function MergedSessions({visible,selected,picker}:{visible:boolean; selected:str
   const sectionDay = useDayKey(dates.day, true)
   const today = useDayKey(dates.day)
   const weekStarts = useMemo(() => firstWeekday(), [])
-  const result = useResource(async()=>visible ? window.hq.call('gatewaySessions',{action:'list',pages}) : undefined,
-    [visible,pages,JSON.stringify(tabs.gateways),readOnly,searchScope])
+  const result = useResource(async()=>visible ? window.hq.call('gatewaySessions',{action:'list',pages,...(botChats!=='off'&&{botChats:true})}) : undefined,
+    [visible,pages,botChats!=='off',JSON.stringify(tabs.gateways),readOnly,searchScope])
   useEffect(()=>{
     if (!visible) return
     const off = window.hq.listen(event=>{
@@ -200,19 +203,24 @@ function MergedSessions({visible,selected,picker}:{visible:boolean; selected:str
   },[visible,result.reload])
   const names = new Map<string,string>()
   const groups = new Map<string,SessionOffer[]>()
+  const ownSection:SessionOffer[] = []
   const query = q.trim().toLocaleLowerCase()
   const root = useRef<HTMLDivElement>(null)
-  const openFirst = useOpenFirst(root,query,'.directory-list .session-conversation',!groups.size&&result.loading?'searching':'done')
+  const openFirst = useOpenFirst(root,query,'.directory-list .session-conversation',!groups.size&&!ownSection.length&&result.loading?'searching':'done')
   const groupNames = selected!=='*' && !query ? result.value?.claw?.[selected] : undefined
   const clawLine = useClawLine()
   const listed:SessionOffer[] = []
+  // Mixed among the chats, a Bot's main chat says what it is. Under its own heading the Bot's name is enough.
+  const titleOf = (item:SessionOffer) => item.main && botChats==='mixed' ? item.bot.name+' · '+uiText('Bot chat') : item.title
   for (const item of result.value?.rows ?? []) {
     if (selected!=='*' && item.gateway!==selected) continue
     const name = item.bot.name+' · '+labels.get(item.gateway)
     names.set(ownerKey(item),name)
     if (bot!=='*' && bot!==ownerKey(item)) continue
     const preview = cleanPreviewText(item.preview)
-    if (query && ![item.title,preview,name,item.bot.profile].some(text=>text.toLocaleLowerCase().includes(query))) continue
+    if (item.main && botChats==='off') continue
+    if (query && ![titleOf(item),preview,name,item.bot.profile].some(text=>text.toLocaleLowerCase().includes(query))) continue
+    if (item.main && botChats==='section') { ownSection.push(item); continue }
     listed.push(item)
     const group = item.running ? 'Active' : item.pinned ? 'Pinned' : dateSection(item.time, sectionDay, at => dates.day.format(at), weekStarts)
     const rows = groups.get(group) ?? []
@@ -231,16 +239,16 @@ function MergedSessions({visible,selected,picker}:{visible:boolean; selected:str
       bot:{id:ownerKey(item),name:item.bot.name}})),
       {grouping:flat ? 'flat' : clawGrouping(p.openClawGrouping),groups:groupNames,day:time=>days.format(time)})
   },[groupNames,result.value,bot,flat,p.openClawGrouping,timezone,wakes])
-  const line = (item:SessionOffer) => <button key={JSON.stringify([ownerKey(item),item.sid])} className="session-conversation"
+  const line = (item:SessionOffer) => <button key={JSON.stringify([ownerKey(item),item.sid])} className="session-conversation" data-unread={item.unread||undefined}
     onKeyDown={keyboardContext} onClick={()=>run(item,'open')} onContextMenu={e=>{
       e.preventDefault()
       show({item,at:{x:e.clientX,y:e.clientY,trigger:e.currentTarget}})
     }}>
     {faces && <LinkedFace bot={item.bot} size={faceSize.inline}/>}
     <span className="session-copy">
-      <span className="session-subject ellipsis">{item.running && <SessionWorking/>}{highlightMatch(item.title,q)}</span>
+      <span className="session-subject ellipsis">{item.running && <SessionWorking/>}{highlightMatch(titleOf(item),q)}</span>
       {!!item.time && shown.includes('updated') && <time>{(dates.day.format(item.time)===today ? dates.clock : dates.date).format(item.time)}</time>}
-      <SessionSubtitle title={item.title} detail={[names.get(ownerKey(item)),item.claw && clawLine(clawRow(item))].filter(Boolean).join(' · ')}
+      <SessionSubtitle title={titleOf(item)} detail={[item.main ? labels.get(item.gateway) : names.get(ownerKey(item)),item.unread && uiText('Unread'),item.claw && clawLine(clawRow(item))].filter(Boolean).join(' · ')}
         fallback={shown.includes('preview') || q ? short(cleanPreviewText(item.preview)) : ''} word={q}/>
     </span>
   </button>
@@ -254,6 +262,7 @@ function MergedSessions({visible,selected,picker}:{visible:boolean; selected:str
         {picker}
         <Select label={uiText("Filter chats by Bot")} value={bot} change={filter}
           options={[['*',uiText("All Bots")],...names.entries()]}/>
+        <BotChatsButton/>
       </div>
     </div>
     <div className="directory-list">
@@ -261,13 +270,16 @@ function MergedSessions({visible,selected,picker}:{visible:boolean; selected:str
       {!!result.value?.unavailable.length && <p className="session-index-note" role="status">
         Open and connect {result.value.unavailable.map(id=>labels.get(id)).join(', ')} to include their chats.
       </p>}
-      {sections ? <ClawSections sections={sections} bots={[]} canCreate={false} render={({item})=>line(item)}/> : ['Active','Pinned',...[...groups.keys()].filter(name=>name!=='Active'&&name!=='Pinned')].map(group=>{
+      {sections ? <ClawSections sections={sections} bots={[]} canCreate={false} render={({item})=>line(item)}/> : ['Active','Pinned','Bot chats',...[...groups.keys()].filter(name=>name!=='Active'&&name!=='Pinned')].map(group=>{
+        if (group==='Bot chats') return !!ownSection.length && <BotChatsSection key={group} count={ownSection.length} unread={ownSection.some(item=>item.unread)} held={!!query}>
+          {ownSection.map(line)}
+        </BotChatsSection>
         const rows = groups.get(group)
         return rows && <Section key={group} title={uiText(group)} action={<small>{rows.length}</small>}>
           {rows.map(line)}
         </Section>
       })}
-      {result.value && !groups.size && <p className="session-index-note">{uiText("No matching chats.")}</p>}
+      {result.value && !groups.size && !ownSection.length && <p className="session-index-note">{uiText("No matching chats.")}</p>}
       {result.value?.partial && pages<50 && <button className="secondary" onClick={()=>more(p=>p+1)}>{uiText("Load older chats")}</button>}
     </div>
     {menu && <Menu at={menu.at} close={()=>show(undefined)} items={[
@@ -319,6 +331,9 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
  const [limit,more]=useState(1)
  const {version,pending,localRevision}=useSessionChanges()
  const needs=useAttention(undefined,visible)
+ const savedBotChats=useBotChatsMode()
+ // OpenClaw already lists its main chats, and the inspector's own list always has.
+ const botChats=workspace&&!claw?savedBotChats:'off'
  useFreshWaiting(visible)
  const saveds=useSessionProjects<AllChatEntry>(bots,{visible,workspace,picked:only?.id})
  const byProject=saveds.active&&!ignore
@@ -506,7 +521,7 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
   }
   const hasPrefUnread={unread:unreadList,seen}
   const waits=new Map<string,number>()
-  const rows=bots.flatMap(bot=>{
+  const rows=bots.flatMap((bot):AllChatEntry[]=>{
    const counted=new Set<string>()
    const profile=bot.id,marks=sessionListMarks(profile)
    const rows=new Map<string,SessionRow>()
@@ -546,7 +561,8 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
     if(draftInList(key,threads[key])&&!rows.has('draft-new'))rows.set('draft-new',{id:'draft-new',session_id:'draft-new',title:listDraftTitle(key)||'New chat',started_at:null,source:'gui',message_count:0,running:false})
    }
    const botUnread=hasUnread(bot,hasPrefUnread as never)
-   const listed=[...rows].flatMap(([sid,row])=>{
+   let mainRow:SessionRow|undefined,mainHit:{excerpt:string;rank:number}|undefined
+   const listed=[...rows].flatMap(([sid,row]):AllChatEntry[]=>{
     const localSource=threads[keyFor(profile,sid)]?.source||marks[sid]?.source
     const origin=ordinaryChat({id:sid,source:localSource})?row:{id:sid,source:localSource}
     if(filter==='all'?!listedSource(origin,sources,!!claw&&!text):!ordinaryChat(origin))return []
@@ -554,7 +570,8 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
     const main=primaryChat(row,bot.session,mainThreadSid)
     // Native Sessions excludes Hermes Bot Chats. The Bot row and chat drawer
     // remain their home; OpenClaw's primary sessions are ordinary listed chats.
-    if(workspace&&!claw&&main)return []
+    // The Bot chats setting lists them below, from the roster.
+    if(workspace&&!claw&&main){mainRow=row;mainHit??=excerpts.get(sid);return []}
     const key=keyFor(profile,main?undefined:sid),t=threads[key]
     const snippetTitle=suppressProfileSnippet && ((row as {snippetTitle?:boolean}).snippetTitle || (!!row.title && !!row.preview && row.title===row.preview))
     const cleanTitle=snippetTitle?undefined:row.title
@@ -582,15 +599,29 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
     return [{name,bot,sid,row,key,main,time,live:lost===undefined?liveLine(t,waiting,busy):undefined,app:chatOriginApp(row),pinned,unread,waiting,busy,draft,lost,archived,
       excerpt:hit?.excerpt,rank:local?-1:hit!.rank,suppressSnippet:suppressProfileSnippet}]
    })
+   if(botChats!=='off'&&filter!=='archived'){
+    // From the roster, so a chat with no messages, or older than the pages read so far, is there too. The Bots
+    // tab counts its unread and waiting chats, so none of this adds to the count on the Chats tab.
+    const key=keyFor(profile),t=threads[key],sid=bot.session||mainThreadSid||'bot-chat'
+    const waiting=needs.has(key),busy=!!mainRow?.running||!!t?.running||chatWorking(cards,t)
+    const lost=lostWords(profile,sid,t),draft=lost!==undefined||draftInList(key,t)
+    const time=bot.lastActive||0,age=now-time
+    const name=botChats==='mixed'?bot.name+' · '+uiText('Bot chat'):bot.name
+    const local=!text||[name,bot.name+' '+uiText('Bot chat'),profile,cleanPreviewText(bot.preview)].some(words=>searchText(words).includes(searchText(text)))
+    const shown=(local||!!mainHit)&&!(filter==='attention'&&!waiting||filter==='running'&&!busy||filter==='unread'&&!botUnread||
+      filter==='pinned'||filter==='drafts'&&!draft||filter==='week'&&age>7*86400000||filter==='older'&&age<=7*86400000)
+    if(shown)listed.push({name,bot,sid,row:botChatRow(sid,busy),key,main:true,botChat:true,time,live:lost===undefined?liveLine(t,waiting,busy):undefined,app:undefined,
+      pinned:false,unread:botUnread,waiting,busy,draft,lost,archived:false,excerpt:mainHit?.excerpt,rank:local?-1:mainHit!.rank,suppressSnippet:false})
+   }
    // The Unread view leaves out a chat that was read but still waits.
    if(scope==='unread')for(const key of needs)if(key.startsWith(profile+'::')&&key!==keyFor(profile))counted.add(key)
    waits.set(profile,counted.size)
    return listed
   }).sort((a,b)=>a.rank-b.rank||(!lifts?compare(a,b):Number(b.waiting)-Number(a.waiting)||Number(b.busy)-Number(a.busy)||Number(!!b.pinned)-Number(!!a.pinned)||compare(a,b)))
   return {rows,waits}
- },[bots,results,pendingSet,hits,term,list.retainedProfiles,claw,filter,threads,tasks,sideUnread,cards,needs,sources,search,text,p,projectsInRecent,projectMembership,unreadList,seen,localRevision,dayStamp,workspace,byProject,lifts,lostWords])
+ },[bots,results,pendingSet,hits,term,list.retainedProfiles,claw,filter,threads,tasks,sideUnread,cards,needs,sources,search,text,p,projectsInRecent,projectMembership,unreadList,seen,localRevision,dayStamp,workspace,byProject,lifts,lostWords,botChats])
  const currentRows=useMemo(()=>text||ignore||chosenFilter==='archived'?sourceRows:saveds.current(sourceRows),[sourceRows,text,ignore,chosenFilter,saveds.current])
- const {filtered:entries,control,count}=useSessionFilters(currentRows,list.loading,{projects:saveds.filters,bots,ignore})
+ const {filtered:entries,control,count}=useSessionFilters(currentRows,list.loading,{projects:saveds.filters,bots,ignore,botChats:workspace})
  const narrowed=!!picked||count>0||chosenFilter!=='all'
  useEffect(()=>widen(false),[chosenBot,chosenFilter,!text])
  // The tab counts each Bot’s whole list. A search or another view shows only part of it, so the last count stays.
@@ -606,7 +637,8 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
  const today=dayStamp
  // Chats from other apps share one row, and a page of their own.
  const gathers=workspace&&!claw&&filter==='all'&&!text&&!saveds.filters?.chosen.length
- const {rest,apps}=useMemo(()=>gathers?otherApps(entries):{rest:entries,apps:undefined},[gathers,entries])
+ const {chats:sideEntries,botChats:botEntries}=useMemo(()=>splitBotChats(entries,botChats),[entries,botChats])
+ const {rest,apps}=useMemo(()=>gathers?otherApps(sideEntries):{rest:sideEntries,apps:undefined},[gathers,sideEntries])
  const [inApps,showApps]=useState(false)
  const appsOpen=inApps&&gathers
  const leaveApps=useCallback(()=>{
@@ -679,7 +711,7 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
  },[claw,bots,results])
  const clawGroups=own.sections?.map(section=>({...section,entries:placedByHand(section.entries)}))
  const reorders=!text&&canReorder(p.sortBy)&&!appsOpen
- const lanes=reorders?(clawGroups??sections).map(({id,entries})=>({id,keys:entries.filter(entry=>entry.sid!=='draft-new').map(orderKey)})):[]
+ const lanes=reorders?(clawGroups??sections).map(({id,entries})=>({id,keys:entries.filter(movable).map(orderKey)})):[]
  const drag=useChatDrag(reorders,lanes,saveds.grouping&&!readOnly?(chat,project)=>{
    const entry=entries.find(item=>orderKey(item)===chat)
    if(!entry||entry.main||entry.busy||isTaskRow(entry.row)||project===homeProject||saveds.keyOf(entry)===project)return undefined
@@ -694,11 +726,16 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
    const active=!!selected && (selected===c.key || (selectedThread?.profile===c.bot.id && selectedThread?.sid===c.sid))
    return <AllChatRow key={c.key} c={c} from={parents&&!c.main?clawFrom(c.row,c.sid,parents.titles,parents.forks):''} group={group} workspace={workspace} active={active}
      readOnly={readOnly} host={host} colorMap={colorMap} allowLegacyColor={allowLegacyColor} sessionFaces={sessionFaces} showUpdated={showUpdated} showPreview={showPreview&&!c.suppressSnippet}
-     p={p} text={text} dates={dates} today={today} openMenu={openMenu} chats={chats} drawn={drawn} reorders={reorders} drags={reorders&&(chats.length>1||saveds.grouping)} mountedRef={mountedRef}/>
+     p={p} text={text} dates={dates} today={today} openMenu={openMenu} chats={chats} drawn={drawn} reorders={reorders} drags={reorders&&!c.botChat&&(chats.length>1||saveds.grouping)} mountedRef={mountedRef}/>
  }
  const section=({id:group,entries:chats,action,title}:typeof sections[number])=><Section key={group} action={action} title={title}>{chats.map(c=>chatRow(c,group,chats))}</Section>
  // Under what needs attention, runs or is pinned. After the projects when they come first.
  const lead=grouped?sections.length:!flatSessions&&lifts&&(!p.groupBy||p.groupBy==='date')?sections.filter(s=>['Needs you','Working','Pinned'].includes(s.id)).length:0
+ // Below Pinned. A list grouped another way has no Pinned, so there it comes first.
+ const botsAt=grouped?0:lead
+ const botSection=!!botEntries.length&&<BotChatsSection count={botEntries.length} unread={botEntries.some(c=>c.unread)} held={!!text}>
+  {botEntries.map(c=>chatRow(c,'Bot chats',botEntries))}
+ </BotChatsSection>
  return <div className="library other-sessions" ref={root}>
   {menu.view}{saveds.view}
   {wide===undefined&&<div className={workspace ? 'sessions-tools' : undefined}>
@@ -729,7 +766,7 @@ export function AllChats({workspace = false, visible = true, wide, enter = 0, on
    {own.sections
      ? <ClawSections sections={clawGroups!} bots={bots} canCreate={own.canCreate} render={(c,section)=>chatRow(c,section.title,section.entries)}/>
      : appsOpen ? <OtherAppsPage apps={apps} back={leaveApps} render={chatRow}/>
-     : <>{sections.slice(0,lead).map(section)}{!!apps?.total&&<Section><OtherAppsRow apps={apps} stamp={showUpdated&&apps.newest>0?updated(apps.newest):''} open={()=>showApps(true)}/></Section>}{sections.slice(lead).map(section)}</>}
+     : <>{sections.slice(0,botsAt).map(section)}{botSection}{sections.slice(botsAt,lead).map(section)}{!!apps?.total&&<Section><OtherAppsRow apps={apps} stamp={showUpdated&&apps.newest>0?updated(apps.newest):''} open={()=>showApps(true)}/></Section>}{sections.slice(lead).map(section)}</>}
    {results&&!list.pending&&!warnings.size&&!list.value?.failures.length&&!entries.length&&!grouped?.length&&!(byProject&&saveds.loading)&&text===search&&!fullText.pending&&!appsOpen&&(hasMore&&!text&&!count&&!narrowed
      ?<p className="session-index-note" role="status">{uiText("No matching chats.")}</p>
      :<EmptyChats list={{text,failed:!!hits?.failures.length,view:filter,filters:ignore?0:count,bot:only?.name}} compose={compose}
@@ -750,12 +787,16 @@ function SearchScope({label,wide,change}:{label:string;wide:boolean;change:(wide
 
 type AllChatEntry = {
   name: string; bot: Bot; sid: string; row: SessionRow; key: string; main: boolean;
+  // A Bot's main chat, listed by the Bot chats setting.
+  botChat?: boolean;
   time: number; pinned?: boolean; unread?: boolean; waiting: boolean; busy: boolean;
   // The step a chat is on, or what it waits for, and the app it came from.
   live?: string; app?: string;
   draft: boolean; lost?: string; archived: boolean; excerpt?: string; rank: number; suppressSnippet: boolean;
 }
 const orderKey = (c: Pick<AllChatEntry, 'bot' | 'row'>) => sessionOrderKey(c.bot.id, c.row.id)
+// A new draft has no place of its own yet, and a Bot's main chat keeps none.
+const movable = (c: Pick<AllChatEntry, 'sid' | 'botChat'>) => c.sid !== 'draft-new' && !c.botChat
 const AllChatRow = memo(function AllChatRow({c, from, group, workspace, active, readOnly, host, colorMap, allowLegacyColor, sessionFaces, showUpdated, showPreview, p, text, dates, today, openMenu, chats, drawn, reorders, drags, mountedRef}:{
   c: AllChatEntry; from: string; group: string; workspace: boolean; active: boolean; readOnly?: boolean; host?: HostInfo; colorMap: Record<string, unknown>; allowLegacyColor: boolean;
   sessionFaces: boolean; showUpdated: boolean; showPreview: boolean; p: AdvancedPreferences;
@@ -777,12 +818,12 @@ const AllChatRow = memo(function AllChatRow({c, from, group, workspace, active, 
   const files=c.archived||c.sid==='draft-new'||isTaskRow(c.row)?undefined:fileSpring({profile:c.bot.id,sid:c.main?undefined:c.sid},visit)
   const clawLine=useClawLine()
   const place=clawLine(c.row)
-  const context=(c.main&&host?.engine!=='openclaw')||isTaskRow(c.row)||c.sid==='draft-new'?undefined:(e:React.MouseEvent<HTMLButtonElement>)=>openMenu(e,c.bot,{...c.row,pinned:c.pinned,unread:c.unread,running:c.busy},shortcutAction(c.bot,c.sid),c.archived,reorders?{keys:chats.filter(chat=>chat.sid!=='draft-new').map(orderKey),drawn:drawn.current}:[],undefined,c.main)
+  const context=(c.main&&host?.engine!=='openclaw')||isTaskRow(c.row)||c.sid==='draft-new'?undefined:(e:React.MouseEvent<HTMLButtonElement>)=>openMenu(e,c.bot,{...c.row,pinned:c.pinned,unread:c.unread,running:c.busy},shortcutAction(c.bot,c.sid),c.archived,reorders?{keys:chats.filter(movable).map(orderKey),drawn:drawn.current}:[],undefined,c.main)
   const word=c.excerpt&&text.split(/\s+/).find(part=>searchText(c.excerpt!).includes(searchText(part)))
   const lost=c.lost!==undefined
   const working=c.busy&&!c.waiting&&!c.archived&&!lost
   if (workspace) {
-    const title = c.main ? c.bot.name : c.name
+    const title = c.main && !c.botChat ? c.bot.name : c.name
     const preview = c.excerpt || (lost && short(cleanPreviewText(c.lost))) || short(sessionPreview(c.row) ||
       (c.main ? cleanPreviewText(c.bot.preview) : ''))
     const subtitle = [c.waiting && group !== 'Needs you' && uiText('Needs you'), !c.main && c.bot.name, c.archived && group !== 'Archived' && uiText('Archived'), c.draft && !lost && 'Draft', c.pinned && group !== 'Pinned' && 'Pinned',
