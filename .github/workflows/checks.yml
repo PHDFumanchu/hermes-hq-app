@@ -18,8 +18,8 @@ concurrency:
 jobs:
   changes:
     name: Find what changed
-    # A sync pull request is main a few seconds early. Its checks run once, on main.
-    if: ${{ !startsWith(github.head_ref, 'sync/') }}
+    # A sync pull request is main a few seconds early. Its checks run once, on main. A fork's branch never counts as one.
+    if: ${{ !(startsWith(github.head_ref, 'sync/') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
