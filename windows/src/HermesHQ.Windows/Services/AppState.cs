@@ -141,6 +141,7 @@ public static partial class AppState
         Features.SelfImprovement.SelfImprovementHub.SignedOut(key);
         Features.PhoneCalls.PhoneCallsFeature.SignedOut(key);
         _ = Features.Artifacts.ArtifactsFeature.SignedOutAsync(key);
+        Features.Tasks.TaskChatRouter.SignedOut(key);
         LostSends.Purge(key);                    // [WIN-LOST-SEND-MARKER] the rows' "Not Delivered:" words
         Hermes.Core.Shell.AppTempFiles.Purge();
     }
