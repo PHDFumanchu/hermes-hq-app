@@ -2,6 +2,7 @@
   "build": "1768",
   "platform": "ios",
   "version": "2.0.2",
+  "date": "2026-12-29",
   "summary": "Bot chats can show in Sessions, and alerts, events and drafts behave better.",
   "new": [
     {
