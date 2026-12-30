@@ -1,6 +1,7 @@
 import pathlib, sys, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from areas import areas, checks, size
+from label_pr import wanted
 
 
 class Areas(unittest.TestCase):
@@ -24,6 +25,11 @@ class Areas(unittest.TestCase):
         self.assertEqual(checks(['v2/native/a.patch']), {'desktop': False, 'mobile': True, 'android': False, 'original': False})
         self.assertFalse(any(checks(['README.md']).values()))
         self.assertTrue(all(checks(['.github/workflows/checks.yml']).values()))
+
+    def test_labels(self):
+        self.assertEqual(wanted([{'filename': 'v2/src/store.ts', 'changes': 120},
+                                 {'filename': 'docs/a.md', 'previous_filename': 'App/a.md', 'changes': 1}]),
+                         {'area: desktop', 'area: docs', 'area: original app', 'size: M'})
 
 
 if __name__ == '__main__': unittest.main()

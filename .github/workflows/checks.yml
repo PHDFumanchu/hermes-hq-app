@@ -28,7 +28,7 @@ jobs:
       android: ${{ steps.areas.outputs.android }}
       original: ${{ steps.areas.outputs.original }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -58,10 +58,10 @@ jobs:
       run:
         working-directory: v2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -75,7 +75,8 @@ jobs:
     name: HQ 2 desktop, design and navigation (${{ matrix.part }} of 3)
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: macos-15
+    # The reference pictures were made on macOS 26 or later. Text edges differ slightly on 15.
+    runs-on: macos-26
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -85,10 +86,10 @@ jobs:
       run:
         working-directory: v2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -108,7 +109,7 @@ jobs:
             tests/settings-navigation-workspace.spec.ts tests/feature-colors-workspace.spec.ts
       - name: Save failed visual comparisons
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hq-visual-comparisons-${{ matrix.part }}
           retention-days: 7
@@ -128,18 +129,18 @@ jobs:
       run:
         working-directory: v2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: v2/package-lock.json
-      - name: Use Xcode 27.2 or later
+      - name: Use Xcode 27.2
         run: |
-          xcode=$(ls -d /Applications/Xcode_27.*.app | grep -v Candidate | sort -V | tail -1)
-          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          # The version HQ ships with. Raise it here and in the original app's job together.
+          echo "DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer" >> "$GITHUB_ENV"
           command -v xcodegen >/dev/null || brew install xcodegen
       - name: Fetch the original app at the pinned commit
         run: |
@@ -164,13 +165,14 @@ jobs:
       run:
         working-directory: v2/android
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
   original:
@@ -180,29 +182,44 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Use Xcode 27.2 or later and pick a simulator
+      - name: Use Xcode 27.2 and pick a simulator
         run: |
-          xcode=$(ls -d /Applications/Xcode_27.*.app | grep -v Candidate | sort -V | tail -1)
-          export DEVELOPER_DIR="$xcode/Contents/Developer"
+          export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           command -v xcodegen >/dev/null || brew install xcodegen
           SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"] == "iPhone 17"))')
           echo "SIM=$SIM" >> "$GITHUB_ENV"
-      - run: xcodegen generate
+      - name: Generate the project with the pinned packages
+        run: |
+          xcodegen generate -q
+          mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+      # Signed to run locally, which needs no account. An unsigned app can't use the Keychain, and many tests do.
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
-            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build-for-testing -quiet 2>&1 | grep -v '^note:' | tail -200
+            -derivedDataPath build/dd -onlyUsePackageVersionsFromResolvedFile COMPILER_INDEX_STORE_ENABLE=NO \
+            build-for-testing -quiet 2>&1 | grep -v '^note:' | tail -200
       - name: Unit tests
         run: |
-          set -o pipefail
+          status=0
           xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
-            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO -only-testing:HermesHQNativeTests test-without-building \
-            -quiet 2>&1 | grep -v '^note:' | tail -200
+            -derivedDataPath build/dd -onlyUsePackageVersionsFromResolvedFile -parallel-testing-enabled NO \
+            -only-testing:HermesHQNativeTests test-without-building > build/tests.log 2>&1 || status=$?
+          grep -E '^✘|recorded an issue|Test run with|TEST EXECUTE|error:' build/tests.log | tail -200 || tail -100 build/tests.log
+          exit $status
+      - name: Save the test log
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: original-app-tests
+          retention-days: 7
+          if-no-files-found: ignore
+          path: build/tests.log
 
   passed:
     name: Checks passed
