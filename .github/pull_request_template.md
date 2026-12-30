@@ -1,7 +1,7 @@
 ## Change
 
 <!-- What will someone using HQ notice, and what problem does it solve? Link the issue if there is one.
-The guide is CONTRIBUTING.md. Leave the headings as they are: a check reads them. -->
+Only HQ 2, in v2/, takes changes. The guide is CONTRIBUTING.md. Leave the headings as they are: a check reads them. -->
 
 ## Kind
 
@@ -14,8 +14,7 @@ The guide is CONTRIBUTING.md. Leave the headings as they are: a check reads them
 
 ## Navigation
 
-<!-- HQ 2 only. For the original app, name the devices and delete Simplicity.
-Write one route per line from a closed menu. See v2/CONTRIBUTING.md for examples.
+<!-- Write one route per line from a closed menu. See v2/CONTRIBUTING.md for examples.
 - Desktop | work | More → Jobs
 - iPhone | settings | More → Settings → Appearance
 - iPad | in place | Chat composer
@@ -45,7 +44,7 @@ and the three boxes under Verification. -->
 
 ## Release note
 
-<!-- HQ 2: name the file you added in v2/release-notes/next/. Original app: write one plain sentence.
+<!-- Name the file you added in v2/release-notes/next/.
 Nobody will notice? Write "None — " and the reason. -->
 
 ## Privacy

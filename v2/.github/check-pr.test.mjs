@@ -227,10 +227,16 @@ test('a change people see brings its release note', () => {
   assert.deepEqual(checkPR(review, ['v2/native/AGENTS.md']), [])
 })
 
-test('the original app needs no HQ 2 routes', () => {
+test('only HQ 2 takes changes', () => {
+  for (const file of ['App/AppModel.swift', 'windows/src/App.xaml', 'ShareKit/A.swift', 'project.yml'])
+    assert.match(checkPR(review, [file, 'v2/src/store.ts']).join(' '), /Only HQ 2, in v2\/, takes changes/, file)
+  // The same names inside HQ 2 are fine.
+  assert.deepEqual(checkPR(review, ['v2/packaging/windows/a.json', 'v2/native/App/README.md']), [])
+})
+
+test('guides and checks outside v2 need no HQ 2 routes', () => {
   const body =
-    '## Change\nFix a crash\n## Verification\nTests pass.' +
-    form.replace(/None.*/, 'HQ no longer closes when you rotate.')
-  assert.deepEqual(checkPR(body, ['App/AppModel.swift']), [])
-  assert.ok(checkPR(body, ['App/AppModel.swift', 'v2/src/store.ts']).length)
+    '## Change\nExplain the form\n## Verification\nRead it through.' + form.replace(/None.*/, 'None — Only the guide.')
+  assert.deepEqual(checkPR(body, ['CONTRIBUTING.md']), [])
+  assert.ok(checkPR(body, ['CONTRIBUTING.md', 'v2/src/store.ts']).length)
 })

@@ -132,6 +132,10 @@ function checkNavigation(routes, errors, counts) {
     errors.push('Describe at least one supported platform or explain why there is no UI change.')
 }
 
+// HQ 2 is the only app that takes changes. The original iPhone, iPad, Mac and Windows apps are kept as they are.
+const original =
+  /^(?:App|HermesKit|HomeWidgetsKit|LiveKit|NotificationService|Packages|Share[^/]*|TalkActivity[^/]*|Test[^/]*|UITests|Vendor|windows)\/|^project[^/]*\.yml$|^Package\.resolved$/
+
 const reason = (text, start) =>
   filled(text.match(new RegExp('^' + start + '[ \\t]*[—-][ \\t]*(.+)$', 'im'))?.[1])
 // Leave out what people using the app never see.
@@ -171,8 +175,19 @@ export function reviewForm(sections, files) {
 
 /** `paths` are from the top of the repository. */
 export function reviewPR(body, paths = []) {
+  const old = paths.filter((file) => original.test(file))
+  if (old.length)
+    return {
+      errors: [
+        'Only HQ 2, in v2/, takes changes. This pull request also changes the original app: ' +
+          old.slice(0, 3).map((file) => file.split('/')[0]).filter((name, i, all) => all.indexOf(name) === i).join(', ') +
+          '. Take those files out, or make the change in v2/.',
+      ],
+      counts: [],
+      form: { errors: [] },
+    }
   const files = paths.map((file) => file.replace(/^v2\//, ''))
-  // The original app has no navigation limits. An unknown list of files gets the full review.
+  // The guides and checks outside v2/ have no routes. An unknown list of files gets the full review.
   const hq2 = !paths.length || paths.some((file) => file.startsWith('v2/'))
   // Treat the event as data. Never expand PR text in the shell or print it in logs.
   const text = (body ?? '').replaceAll('\r', '').replace(/<!--[\s\S]*?-->/g, '')
