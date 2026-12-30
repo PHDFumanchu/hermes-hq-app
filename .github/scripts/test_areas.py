@@ -22,7 +22,7 @@ class Areas(unittest.TestCase):
         self.assertEqual([size([('a.ts', n)]) for n in (101, 500, 1500, 1501)], ['M', 'M', 'L', 'XL'])
 
     def test_checks(self):
-        self.assertEqual(checks(['v2/native/a.patch']), {'desktop': False, 'mobile': True, 'android': False, 'original': False})
+        self.assertEqual(checks(['v2/native/a.patch']), {'desktop': False, 'mobile': True, 'android': False})
         self.assertFalse(any(checks(['README.md']).values()))
         self.assertTrue(all(checks(['.github/workflows/checks.yml']).values()))
 

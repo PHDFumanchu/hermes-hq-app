@@ -12,11 +12,13 @@ Both issue forms have a required box that puts anything you post in the issue (a
 the [Contributor License Agreement](CLA.md). An issue opened without it, for example through the API, is closed by
 a bot until the line is added.
 
-## Which app
+## Only HQ 2 takes changes
 
-This repository holds two apps. **HQ 2**, in [`v2/`](v2/), is the current app for iPhone, iPad, Mac, Windows, Linux and
-Android. New features go there. The **original app** is everything else at the top level, with its Windows version in
-`windows/`. Say in the form which app you changed.
+**HQ 2**, in [`v2/`](v2/), is the current app for iPhone, iPad, Mac, Windows, Linux and Android. Every change goes there.
+
+The **original app** is the rest of the app code at the top level, with its Windows version in `windows/`. It stays here
+to read and build, and it no longer takes pull requests, fixes included. If something you'd fix there is also wrong or
+missing in HQ 2, please bring it to HQ 2.
 
 ## Before you write code
 
@@ -35,17 +37,12 @@ This keeps you from spending days on something HQ won't take.
    project ship it, including in the official App Store app.
 2. **One change at a time.** A small pull request is looked at sooner. Split a big one into steps that each work alone.
 3. **Fill in the form.** It asks what changed, what kind of change it is, which devices it touches, how you tested it and
-   what it looks like. HQ 2 changes also follow [the HQ 2 page](v2/CONTRIBUTING.md), which has examples.
-4. **Add a release note.** For HQ 2 it is a small file in [`v2/release-notes/next/`](v2/release-notes/next/README.md).
-   For the original app, one sentence in the form is enough.
-5. **For iPhone and iPad in HQ 2,** put your change in its own folder in
+   what it looks like. [The HQ 2 page](v2/CONTRIBUTING.md) has examples.
+4. **Add a release note.** It is a small file in [`v2/release-notes/next/`](v2/release-notes/next/README.md).
+5. **For iPhone and iPad,** put your change in its own folder in
    [`v2/native/changes/`](v2/native/changes/README.md). Please don't add to the list in `workspace.py`.
-6. **Test it,** and add tests for what you change. HQ 2's commands are on its page. For the original app, run
-   `scripts/build.sh test <simulator-id>` on a freshly created simulator. The stand-in gateways in `scripts/fixtures/`
-   let the end-to-end tests run without a real Hermes.
-7. **Follow the code around you.** In the original app, that is Swift 6 with main-actor isolation by default, non-UI code
-   in `HermesKit/` and UI in `App/`. `docs/ARCHITECTURE.md` explains its layout.
-8. **Write for people.** The app's wording is short, plain and specific. Match it in anything a user will see.
+6. **Test it,** and add tests for what you change. The commands are on [the HQ 2 page](v2/CONTRIBUTING.md).
+7. **Write for people.** The app's wording is short, plain and specific. Match it in anything a user will see.
 
 Using a coding agent is fine. You answer for what it writes, so read it and try it yourself first. The `AGENTS.md` files
 tell agents the rules for each part.

@@ -39,8 +39,7 @@ def checks(files):
     found = areas(files)
     return {'desktop': everything or 'desktop' in found,
             'mobile': everything or 'iPhone and iPad' in found,
-            'android': everything or 'Android' in found or any(f.startswith('v2/src/fonts/') for f in files),
-            'original': everything or 'original app' in found}
+            'android': everything or 'Android' in found or any(f.startswith('v2/src/fonts/') for f in files)}
 
 
 if __name__ == '__main__':

@@ -26,7 +26,6 @@ jobs:
       desktop: ${{ steps.areas.outputs.desktop }}
       mobile: ${{ steps.areas.outputs.mobile }}
       android: ${{ steps.areas.outputs.android }}
-      original: ${{ steps.areas.outputs.original }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -39,7 +38,7 @@ jobs:
         run: |
           python3 .github/scripts/test_areas.py
           if [[ "$EVENT" == workflow_dispatch ]]; then
-            printf '%s\n' desktop=true mobile=true android=true original=true | tee -a "$GITHUB_OUTPUT"
+            printf '%s\n' desktop=true mobile=true android=true | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
           base='HEAD^1'
@@ -139,7 +138,7 @@ jobs:
           cache-dependency-path: v2/package-lock.json
       - name: Use Xcode 27.2
         run: |
-          # The version HQ ships with. Raise it here and in the original app's job together.
+          # The version HQ ships with. Raise it here when that changes.
           echo "DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer" >> "$GITHUB_ENV"
           command -v xcodegen >/dev/null || brew install xcodegen
       - name: Fetch the original app at the pinned commit
@@ -175,55 +174,9 @@ jobs:
           cache: gradle
       - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
-  original:
-    name: Original app, build and unit tests
-    needs: changes
-    if: needs.changes.outputs.original == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - name: Use Xcode 27.2 and pick a simulator
-        run: |
-          export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
-          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          command -v xcodegen >/dev/null || brew install xcodegen
-          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"] == "iPhone 17"))')
-          echo "SIM=$SIM" >> "$GITHUB_ENV"
-      - name: Generate the project with the pinned packages
-        run: |
-          xcodegen generate -q
-          mkdir -p HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-          cp Package.resolved HermesHQNative.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-      # Signed to run locally, which needs no account. An unsigned app can't use the Keychain, and many tests do.
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
-            -derivedDataPath build/dd -onlyUsePackageVersionsFromResolvedFile COMPILER_INDEX_STORE_ENABLE=NO \
-            build-for-testing -quiet 2>&1 | grep -v '^note:' | tail -200
-      - name: Unit tests
-        run: |
-          status=0
-          xcodebuild -project HermesHQNative.xcodeproj -scheme HermesHQNative -destination "platform=iOS Simulator,id=$SIM" \
-            -derivedDataPath build/dd -onlyUsePackageVersionsFromResolvedFile -parallel-testing-enabled NO \
-            -only-testing:HermesHQNativeTests test-without-building > build/tests.log 2>&1 || status=$?
-          grep -E '^✘|recorded an issue|Test run with|TEST EXECUTE|error:' build/tests.log | tail -200 || tail -100 build/tests.log
-          exit $status
-      - name: Save the test log
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: original-app-tests
-          retention-days: 7
-          if-no-files-found: ignore
-          path: build/tests.log
-
   passed:
     name: Checks passed
-    needs: [changes, desktop, design, mobile, android, original]
+    needs: [changes, desktop, design, mobile, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
